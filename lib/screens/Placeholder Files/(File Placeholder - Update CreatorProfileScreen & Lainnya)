@@ -1,0 +1,1089 @@
+// lib/screens/browse_screen.dart
+import 'package:flutter/material.dart';
+import 'package:digisphere_app/models/product_model.dart';
+import 'package:digisphere_app/models/user_model.dart';
+import 'package:digisphere_app/widgets/product_card.dart'; // Asumsi product_card sudah ada
+import 'package:digisphere_app/screens/product_detail_screen.dart';
+import 'package:digisphere_app/screens/creator_profile_screen.dart';
+import 'package:digisphere_app/utils/app_colors.dart';
+import 'package:digisphere_app/utils/helpers.dart';
+
+
+class BrowseScreen extends StatefulWidget {
+  final String? filterParam; // e.g., "all_assets", "graphics", "all_creators", "featured_products"
+  const BrowseScreen({super.key, this.filterParam = "all_assets"});
+
+  @override
+  State<BrowseScreen> createState() => _BrowseScreenState();
+}
+
+class _BrowseScreenState extends State<BrowseScreen> {
+  List<ProductModel> _displayedProducts = [];
+  List<UserModel> _displayedCreators = [];
+  String _screenTitle = "Browse Assets";
+  String _currentFilterText = "All Assets";
+  bool _isLoading = true;
+  bool _isCreatorView = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  void _loadData() {
+    setState(() {
+      _isLoading = true;
+      _isCreatorView = false; // Reset creator view
+    });
+
+    // Simulasi pengambilan data
+    Future.delayed(const Duration(milliseconds: 500), () {
+      List<ProductModel> products = List.from(dummyProductsData.values); // Salinan data dummy
+      List<UserModel> creators = List.from(dummyCreatorsData.values);
+
+      if (widget.filterParam == 'all_categories') {
+        _screenTitle = "All Categories";
+        _currentFilterText = "Showing All Categories";
+        _displayedProducts = products;
+      } else if (widget.filterParam == 'graphics' || widget.filterParam == 'music' || widget.filterParam == 'videos' || widget.filterParam == 'templates') {
+        final categoryProper = widget.filterParam!.replaceFirst(widget.filterParam![0], widget.filterParam![0].toUpperCase());
+        _displayedProducts = products.where((p) => p.category.toLowerCase() == widget.filterParam!.toLowerCase()).toList();
+        _screenTitle = "Category: $categoryProper";
+        _currentFilterText = "Showing assets in $categoryProper";
+      } else if (widget.filterParam == 'all_creators') {
+        _screenTitle = "All Creators";
+        _currentFilterText = "Showing All Creators";
+        _displayedCreators = creators;
+        _isCreatorView = true; // Set flag untuk tampilan kreator
+      } else if (widget.filterParam == 'featured_products') {
+        _displayedProducts = products.where((p) => p.isFeatured).toList();
+        _screenTitle = "Featured Products";
+        _currentFilterText = "Showing Featured Products";
+      } else { // Default 'all_assets'
+        _screenTitle = "Browse All Assets";
+        _currentFilterText = "All Assets";
+        _displayedProducts = products;
+      }
+
+      setState(() {
+        _isLoading = false;
+      });
+    });
+  }
+  
+  void _navigateToProductDetail(String productId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProductDetailScreen(productId: productId),
+      ),
+    );
+  }
+
+  void _navigateToCreatorProfile(String username) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CreatorProfileScreen(username: username),
+      ),
+    );
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_screenTitle),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.filter_list),
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Filter options would show here (Not implemented yet)')),
+              );
+            },
+          ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: () async {
+                _loadData(); // Muat ulang data saat pull-to-refresh
+              },
+              child: ListView( // Menggunakan ListView agar bisa di-scroll dan ada RefreshIndicator
+                padding: const EdgeInsets.all(16.0),
+                children: [
+                  // Search Bar (opsional, bisa ditambahkan nanti)
+                  // TextField(
+                  //   decoration: InputDecoration(
+                  //     hintText: 'Search within results...',
+                  //     prefixIcon: Icon(Icons.search),
+                  //     border: OutlineInputBorder(
+                  //       borderRadius: BorderRadius.circular(12.0),
+                  //       borderSide: BorderSide.none,
+                  //     ),
+                  //     filled: true,
+                  //     fillColor: Colors.grey[200],
+                  //   ),
+                  //   onChanged: (value) { /* Logika search */ },
+                  // ),
+                  // const SizedBox(height: 16),
+                  Text(
+                    _currentFilterText,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(color: AppColors.secondaryText),
+                  ),
+                  const SizedBox(height: 16),
+                  _isCreatorView
+                  ? GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                        childAspectRatio: 0.8, // Sesuaikan rasio aspek untuk kartu kreator
+                      ),
+                      itemCount: _displayedCreators.length,
+                      itemBuilder: (context, index) {
+                        final creator = _displayedCreators[index];
+                        return InkWell(
+                          onTap: () => _navigateToCreatorProfile(creator.username),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Card(
+                            elevation: 2,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                CircleAvatar(
+                                  radius: 30,
+                                  backgroundImage: creator.avatarUrl != null && creator.avatarUrl!.isNotEmpty
+                                    ? NetworkImage(creator.avatarUrl!)
+                                    : null,
+                                  child: creator.avatarUrl == null || creator.avatarUrl!.isEmpty
+                                    ? Text(creator.name.substring(0,1).toUpperCase(), style: const TextStyle(fontSize: 24, color: Colors.white))
+                                    : null,
+                                  backgroundColor: AppColors.accent,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(creator.name, style: Theme.of(context).textTheme.titleSmall, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,),
+                                Text(creator.username, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.secondaryText)),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    )
+                  : _displayedProducts.isEmpty
+                    ? const Center(child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 50.0),
+                        child: Text('No assets found for this filter.', style: TextStyle(color: AppColors.secondaryText)),
+                      ))
+                    : GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.75, 
+                        ),
+                        itemCount: _displayedProducts.length,
+                        itemBuilder: (context, index) {
+                          final product = _displayedProducts[index];
+                          return ProductCard( // Menggunakan ProductCard yang sudah ada
+                            product: product,
+                            onTap: () => _navigateToProductDetail(product.id),
+                          );
+                        },
+                      ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+// lib/screens/cart_screen.dart
+import 'package:flutter/material.dart';
+import 'package:digisphere_app/models/user_model.dart';
+import 'package:digisphere_app/models/product_model.dart'; // Untuk data dummy produk di keranjang
+import 'package:digisphere_app/utils/helpers.dart'; // Untuk formatIDR
+import 'package:digisphere_app/utils/app_colors.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+
+
+// Simulasi data item di keranjang
+class CartItem {
+  final ProductModel product;
+  int quantity;
+
+  CartItem({required this.product, this.quantity = 1});
+}
+
+class CartScreen extends StatefulWidget {
+  final UserModel? currentUser;
+  final VoidCallback onProceedToCheckout;
+
+  const CartScreen({super.key, this.currentUser, required this.onProceedToCheckout});
+
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  // Simulasi daftar item di keranjang
+  List<CartItem> _cartItems = [
+    if (dummyProductsData["1"] != null) CartItem(product: dummyProductsData["1"]!, quantity: 1),
+    if (dummyProductsData["2"] != null) CartItem(product: dummyProductsData["2"]!, quantity: 2),
+  ];
+
+  void _updateQuantity(CartItem item, int change) {
+    setState(() {
+      item.quantity += change;
+      if (item.quantity <= 0) {
+        _cartItems.remove(item);
+      }
+    });
+  }
+
+  double get _subtotal {
+    return _cartItems.fold(0, (sum, item) => sum + (item.product.price * item.quantity));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Your Cart'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: _cartItems.isEmpty
+                ? const Center(
+                    child: Text('Your cart is empty.', style: TextStyle(fontSize: 16, color: AppColors.secondaryText)),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(16.0),
+                    itemCount: _cartItems.length,
+                    separatorBuilder: (context, index) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final cartItem = _cartItems[index];
+                      return Card(
+                        elevation: 1,
+                        margin: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12.0),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  color: Colors.grey.shade100,
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: CachedNetworkImage(
+                                    imageUrl: cartItem.product.images.isNotEmpty ? cartItem.product.images[0] : "https://placehold.co/80x80/cccccc/999999?text=N/A",
+                                    fit: BoxFit.cover,
+                                    placeholder: (context, url) => const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+                                    errorWidget: (context, url, error) => const Center(child: Icon(FontAwesomeIcons.image, color: AppColors.iconGrey)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(cartItem.product.name, style: const TextStyle(fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    const SizedBox(height: 4),
+                                    Text(formatIDR(cartItem.product.price), style: const TextStyle(color: AppColors.priceRed, fontWeight: FontWeight.bold)),
+                                  ],
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(FontAwesomeIcons.minus, size: 14),
+                                    onPressed: () => _updateQuantity(cartItem, -1),
+                                    color: AppColors.secondaryText,
+                                    constraints: const BoxConstraints(),
+                                    padding: const EdgeInsets.all(4),
+                                  ),
+                                  Text(cartItem.quantity.toString(), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16)),
+                                  IconButton(
+                                    icon: const Icon(FontAwesomeIcons.plus, size: 14),
+                                    onPressed: () => _updateQuantity(cartItem, 1),
+                                    color: AppColors.secondaryText,
+                                    constraints: const BoxConstraints(),
+                                    padding: const EdgeInsets.all(4),
+                                  ),
+                                ],
+                              )
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          if (_cartItems.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.all(16.0),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                border: Border(top: BorderSide(color: Colors.grey.shade200)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Subtotal', style: TextStyle(fontSize: 16, color: AppColors.secondaryText)),
+                      Text(formatIDR(_subtotal), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                    ],
+                  ),
+                  // Bisa ditambahkan diskon/pajak di sini
+                  const Divider(height: 24, thickness: 1),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text(formatIDR(_subtotal), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.priceRed)),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: widget.onProceedToCheckout,
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50), // Lebar penuh
+                    ),
+                    child: const Text('Proceed to Checkout'),
+                  )
+                ],
+              ),
+            )
+        ],
+      ),
+    );
+  }
+}
+
+// lib/screens/checkout_screen.dart
+import 'package:flutter/material.dart';
+import 'package:digisphere_app/utils/helpers.dart'; // Untuk formatIDR
+import 'package:digisphere_app/utils/app_colors.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+
+// Asumsi data keranjang akan diteruskan atau diambil dari state management
+class CheckoutScreen extends StatelessWidget {
+  const CheckoutScreen({super.key});
+
+  // Simulasi data total dari keranjang
+  final double _checkoutTotal = 525000; // Contoh: 225000 + 300000
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Checkout'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Card(
+              elevation: 1,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Order Summary', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 12),
+                    // Daftar item bisa ditampilkan di sini jika perlu (dari CartScreen atau state)
+                    // Contoh:
+                    // _buildOrderItem("Minimal UI Kit (x1)", 225000),
+                    // _buildOrderItem("Portfolio Template (x1)", 300000),
+                    const Divider(height: 24),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Total to Pay', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text(formatIDR(_checkoutTotal), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.priceRed)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text('Payment Method', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            _buildPaymentMethodTile(
+              context: context,
+              title: 'Credit Card',
+              icon: FontAwesomeIcons.creditCard,
+              value: 'credit-card',
+              groupValue: 'credit-card', // Simulasi terpilih
+              onChanged: (value) { /* Logika ganti metode pembayaran */ },
+            ),
+            _buildPaymentMethodTile(
+              context: context,
+              title: 'Bank Transfer',
+              icon: FontAwesomeIcons.landmark, // Mengganti paypal dengan bank
+              value: 'bank-transfer',
+              groupValue: 'credit-card', // Simulasi tidak terpilih
+              onChanged: (value) { /* Logika ganti metode pembayaran */ },
+            ),
+            const SizedBox(height: 32),
+            ElevatedButton(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Payment Successful! (Simulated)'), backgroundColor: Colors.green),
+                );
+                Navigator.of(context).popUntil((route) => route.isFirst); // Kembali ke home
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                minimumSize: const Size(double.infinity, 50),
+              ),
+              child: const Text('Pay Now (Simulated)'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaymentMethodTile({
+    required BuildContext context,
+    required String title,
+    required IconData icon,
+    required String value,
+    required String groupValue,
+    required ValueChanged<String?> onChanged,
+  }) {
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: groupValue == value ? AppColors.accent : Colors.grey.shade300, width: groupValue == value ? 1.5 : 1),
+      ),
+      child: RadioListTile<String>(
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
+        secondary: Icon(icon, color: groupValue == value ? AppColors.accent : AppColors.iconGrey, size: 20),
+        value: value,
+        groupValue: groupValue,
+        onChanged: onChanged,
+        activeColor: AppColors.accent,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      ),
+    );
+  }
+}
+
+
+// lib/screens/profile_screen.dart
+import 'package:flutter/material.dart';
+import 'package:digisphere_app/models/user_model.dart';
+import 'package:digisphere_app/utils/app_colors.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+// Impor layar lain untuk navigasi dari profil
+// import 'package:digisphere_app/screens/upload_asset_screen.dart'; 
+// import 'package:digisphere_app/screens/settings_screen.dart'; // Placeholder
+
+class ProfileScreen extends StatelessWidget {
+  final UserModel? currentUser;
+  final VoidCallback onLogin;
+  final VoidCallback onRegister;
+  final VoidCallback onLogout;
+  final VoidCallback onNavigateToCreatorAuth;
+
+
+  const ProfileScreen({
+    super.key, 
+    this.currentUser,
+    required this.onLogin,
+    required this.onRegister,
+    required this.onLogout,
+    required this.onNavigateToCreatorAuth,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // AppBar tidak diperlukan di sini karena MainScreenController sudah punya AppBar global
+      // atau bisa dibuat AppBar spesifik jika desainnya berbeda
+      body: currentUser == null
+          ? _buildGuestView(context)
+          : _buildLoggedInView(context, currentUser!),
+    );
+  }
+
+  Widget _buildGuestView(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Icon(FontAwesomeIcons.userCircle, size: 80, color: AppColors.iconGrey),
+          const SizedBox(height: 24),
+          Text(
+            'My Account',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Log in or sign up to access your digital assets and more.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.secondaryText, fontSize: 15),
+          ),
+          const SizedBox(height: 32),
+          ElevatedButton(
+            onPressed: onLogin,
+            child: const Text('Log In'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: onRegister,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.accent,
+              side: const BorderSide(color: AppColors.accent),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+               shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text('Sign Up'),
+          ),
+          const SizedBox(height: 24),
+          TextButton(
+            onPressed: onNavigateToCreatorAuth,
+            child: const Text('Are you a Creator? Log In / Sign Up'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoggedInView(BuildContext context, UserModel user) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 24.0),
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 50,
+            backgroundColor: AppColors.accent, // Atau gunakan gradient
+            backgroundImage: user.avatarUrl != null && user.avatarUrl!.isNotEmpty
+                ? CachedNetworkImageProvider(user.avatarUrl!)
+                : null,
+            child: user.avatarUrl == null || user.avatarUrl!.isEmpty
+                ? Text(
+                    user.name.isNotEmpty ? user.name[0].toUpperCase() : 'U',
+                    style: const TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold),
+                  )
+                : null,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            user.name,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          Text(
+            user.email,
+            style: const TextStyle(color: AppColors.secondaryText, fontSize: 15),
+          ),
+          if (user.role == 'creator')
+            Padding(
+              padding: const EdgeInsets.only(top: 8.0),
+              child: Chip(
+                label: const Text('Creator Account'),
+                backgroundColor: AppColors.accentLight.withOpacity(0.2),
+                labelStyle: const TextStyle(color: AppColors.accentLight, fontWeight: FontWeight.w500),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+            ),
+          const SizedBox(height: 32),
+          _buildProfileMenuItem(context, icon: FontAwesomeIcons.download, text: 'My Downloads', onTap: () { /* Navigasi ke DownloadsScreen */ }),
+          _buildProfileMenuItem(context, icon: FontAwesomeIcons.receipt, text: 'Purchase History', onTap: () { /* Navigasi ke PurchaseHistoryScreen */ }),
+          if (user.role == 'creator')
+            _buildProfileMenuItem(context, icon: FontAwesomeIcons.upload, text: 'My Uploads', onTap: () { /* Navigasi ke MyUploadsScreen */ }),
+          _buildProfileMenuItem(context, icon: FontAwesomeIcons.solidHeart, text: 'Wishlist', onTap: () { /* Navigasi ke WishlistScreen */ }),
+          _buildProfileMenuItem(context, icon: FontAwesomeIcons.cog, text: 'Settings', onTap: () { /* Navigasi ke SettingsScreen */ }),
+          const Divider(height: 32, indent: 16, endIndent: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: TextButton.icon(
+              icon: const Icon(FontAwesomeIcons.signOutAlt, color: AppColors.priceRed),
+              label: const Text('Sign Out', style: TextStyle(color: AppColors.priceRed, fontWeight: FontWeight.w500)),
+              onPressed: onLogout,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                minimumSize: const Size(double.infinity, 40)
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileMenuItem(BuildContext context, {required IconData icon, required String text, required VoidCallback onTap}) {
+    return ListTile(
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: AppColors.accent.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, color: AppColors.accent, size: 18),
+      ),
+      title: Text(text, style: const TextStyle(fontWeight: FontWeight.w500)),
+      trailing: const Icon(FontAwesomeIcons.chevronRight, size: 14, color: AppColors.secondaryText),
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+    );
+  }
+}
+
+
+// lib/screens/product_detail_screen.dart
+import 'package:flutter/material.dart';
+import 'package:digisphere_app/models/product_model.dart';
+import 'package:digisphere_app/utils/helpers.dart'; // Untuk formatIDR
+import 'package:digisphere_app/utils/app_colors.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+// Impor layar lain jika perlu navigasi dari sini
+import 'package:digisphere_app/screens/creator_profile_screen.dart';
+
+class ProductDetailScreen extends StatefulWidget {
+  final String productId;
+  const ProductDetailScreen({super.key, required this.productId});
+
+  @override
+  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+}
+
+class _ProductDetailScreenState extends State<ProductDetailScreen> {
+  ProductModel? _product;
+  bool _isLoading = true;
+  String? _selectedImageUrl; // Untuk galeri gambar
+  bool _isWishlisted = false; // Simulasi status wishlist
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProductData();
+  }
+
+  void _loadProductData() {
+    setState(() { _isLoading = true; });
+    // Simulasi pengambilan data produk
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (dummyProductsData.containsKey(widget.productId)) {
+        setState(() {
+          _product = dummyProductsData[widget.productId];
+          if (_product != null && _product!.images.isNotEmpty) {
+            _selectedImageUrl = _product!.images[0];
+          }
+          _isLoading = false;
+        });
+      } else {
+        setState(() { _isLoading = false; });
+      }
+    });
+  }
+
+  void _toggleWishlist() {
+    setState(() {
+      _isWishlisted = !_isWishlisted;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(_isWishlisted ? 'Added to wishlist!' : 'Removed from wishlist.')),
+    );
+  }
+  
+  void _addToCart() {
+    if (_product != null) {
+        // Logika addToCart bisa dipanggil dari sini (misalnya, via Provider)
+        ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${_product!.name} added to cart! (Simulated)')),
+        );
+    }
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_product?.name ?? 'Product Detail'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        actions: [
+          if (_product != null)
+            IconButton(
+              icon: Icon(
+                _isWishlisted ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
+                color: _isWishlisted ? AppColors.priceRed : AppColors.iconGrey,
+              ),
+              onPressed: _toggleWishlist,
+            ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _product == null
+              ? const Center(child: Text('Product not found.'))
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Image Gallery
+                      if (_selectedImageUrl != null)
+                        AspectRatio(
+                          aspectRatio: 16 / 10,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: CachedNetworkImage(
+                                imageUrl: _selectedImageUrl!,
+                                fit: BoxFit.cover,
+                                placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                                errorWidget: (context, url, error) => const Center(child: Icon(FontAwesomeIcons.image, size: 50, color: AppColors.iconGrey)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (_product!.images.length > 1)
+                        SizedBox(
+                          height: 80,
+                          child: ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: _product!.images.length,
+                            itemBuilder: (context, index) {
+                              final imageUrl = _product!.images[index];
+                              return GestureDetector(
+                                onTap: () => setState(() { _selectedImageUrl = imageUrl; }),
+                                child: Container(
+                                  width: 70,
+                                  height: 70,
+                                  margin: const EdgeInsets.only(right: 8, top: 12),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: _selectedImageUrl == imageUrl ? AppColors.accent : Colors.transparent,
+                                      width: 2,
+                                    ),
+                                    image: DecorationImage(
+                                      image: CachedNetworkImageProvider(imageUrl),
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      const SizedBox(height: 20),
+                      Text(_product!.name, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      GestureDetector(
+                        onTap: () {
+                           Navigator.push(context, MaterialPageRoute(builder: (context) => CreatorProfileScreen(username: _product!.creatorUsername)));
+                        },
+                        child: Text(
+                          'By ${_product!.creatorUsername}',
+                          style: const TextStyle(fontSize: 15, color: AppColors.accent, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(FontAwesomeIcons.solidStar, color: Colors.amber, size: 16),
+                          const SizedBox(width: 4),
+                          Text('${_product!.rating}', style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15)),
+                          const SizedBox(width: 6),
+                          Text('• ${_product!.sales} sales', style: const TextStyle(color: AppColors.secondaryText, fontSize: 15)),
+                           const SizedBox(width: 6),
+                          Text('• ${_product!.category}', style: const TextStyle(color: AppColors.secondaryText, fontSize: 15)),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Text(formatIDR(_product!.price), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.priceRed)),
+                          if (_product!.originalPrice != null)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8.0),
+                              child: Text(
+                                formatIDR(_product!.originalPrice!),
+                                style: const TextStyle(fontSize: 16, color: AppColors.secondaryText, decoration: TextDecoration.lineThrough),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const Divider(height: 32),
+                      Text('Description', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      Text(_product!.description, style: const TextStyle(fontSize: 15, color: AppColors.secondaryText, height: 1.5)),
+                      const Divider(height: 32),
+                      Text('Asset Details', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 12),
+                      ..._product!.details.included.map((item) => Padding(
+                        padding: const EdgeInsets.only(bottom: 6.0),
+                        child: Row(children: [const Icon(FontAwesomeIcons.checkCircle, color: Colors.green, size: 16), const SizedBox(width: 8), Expanded(child: Text(item, style: const TextStyle(fontSize: 14)))]),
+                      )).toList(),
+                       Padding(
+                        padding: const EdgeInsets.only(top: 6.0, bottom: 4.0),
+                        child: Row(children: [const Icon(FontAwesomeIcons.fileLines, color: AppColors.iconGrey, size: 14), const SizedBox(width: 8), Text("File Types: ${_product!.details.fileTypes}", style: const TextStyle(fontSize: 14))]),
+                      ),
+                       Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4.0),
+                        child: Row(children: [const Icon(FontAwesomeIcons.database, color: AppColors.iconGrey, size: 14), const SizedBox(width: 8), Text("File Size: ${_product!.details.fileSize}", style: const TextStyle(fontSize: 14))]),
+                      ),
+                       Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4.0),
+                        child: Row(children: [const Icon(FontAwesomeIcons.tools, color: AppColors.iconGrey, size: 14), const SizedBox(width: 8), Text("Compatible With: ${_product!.details.compatibility}", style: const TextStyle(fontSize: 14))]),
+                      ),
+                       Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4.0),
+                        child: Row(children: [const Icon(FontAwesomeIcons.history, color: AppColors.iconGrey, size: 14), const SizedBox(width: 8), Text("Last Updated: ${_product!.details.lastUpdated}", style: const TextStyle(fontSize: 14))]),
+                      ),
+                    ],
+                  ),
+                ),
+      bottomNavigationBar: _product != null ? Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: ElevatedButton.icon(
+          icon: const Icon(FontAwesomeIcons.cartPlus),
+          label: const Text('Add to Cart'),
+          onPressed: _addToCart,
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)
+          ),
+        ),
+      ) : null,
+    );
+  }
+}
+
+
+// lib/screens/creator_profile_screen.dart
+import 'package:flutter/material.dart';
+import 'package:digisphere_app/models/user_model.dart';
+import 'package:digisphere_app/models/product_model.dart';
+import 'package:digisphere_app/widgets/product_card.dart'; // Asumsi ProductCard sudah ada
+import 'package:digisphere_app/utils/app_colors.dart';
+import 'package:digisphere_app/screens/product_detail_screen.dart'; // Untuk navigasi
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+
+
+class CreatorProfileScreen extends StatefulWidget {
+  final String username; // Username kreator, e.g. "@designpro"
+  const CreatorProfileScreen({super.key, required this.username});
+
+  @override
+  State<CreatorProfileScreen> createState() => _CreatorProfileScreenState();
+}
+
+class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
+  UserModel? _creator;
+  List<ProductModel> _creatorProducts = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCreatorData();
+  }
+
+  void _loadCreatorData() {
+    setState(() { _isLoading = true; });
+    // Simulasi pengambilan data kreator dan produknya
+    Future.delayed(const Duration(milliseconds: 300), () {
+      final foundCreator = dummyCreatorsData[widget.username];
+      if (foundCreator != null) {
+        final products = dummyProductsData.values
+            .where((p) => p.creatorUsername == widget.username)
+            .toList();
+        setState(() {
+          _creator = foundCreator;
+          _creatorProducts = products;
+          _isLoading = false;
+        });
+      } else {
+        setState(() { _isLoading = false; });
+      }
+    });
+  }
+  
+  void _navigateToProductDetail(String productId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProductDetailScreen(productId: productId),
+      ),
+    );
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_creator?.name ?? widget.username),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _creator == null
+              ? const Center(child: Text('Creator not found.'))
+              : SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Creator Info Header
+                      Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Column(
+                          children: [
+                            CircleAvatar(
+                              radius: 50,
+                              backgroundColor: AppColors.accentLight,
+                              backgroundImage: _creator!.avatarUrl != null && _creator!.avatarUrl!.isNotEmpty
+                                  ? CachedNetworkImageProvider(_creator!.avatarUrl!)
+                                  : null,
+                              child: _creator!.avatarUrl == null || _creator!.avatarUrl!.isEmpty
+                                  ? Text(
+                                      _creator!.name.isNotEmpty ? _creator!.name[0].toUpperCase() : 'C',
+                                      style: const TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(_creator!.name, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                            Text(_creator!.username, style: const TextStyle(fontSize: 16, color: AppColors.secondaryText)),
+                            if (_creator!.memberSince != null)
+                              Text(
+                                'Member since ${DateFormat.yMMMM().format(_creator!.memberSince!)}', // Format tanggal
+                                style: const TextStyle(fontSize: 12, color: AppColors.secondaryText),
+                              ),
+                            const SizedBox(height: 8),
+                             Text(
+                              '${_creator!.followers ?? 0} followers', // Tampilkan followers jika ada
+                              style: const TextStyle(fontSize: 14, color: AppColors.secondaryText),
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              icon: const Icon(FontAwesomeIcons.userPlus, size: 16),
+                              label: const Text('Follow'),
+                              onPressed: () {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Followed ${_creator!.name}! (Simulated)')),
+                                );
+                              },
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10)
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_creator!.bio != null && _creator!.bio!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('About ${_creator!.name}', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 8),
+                              Text(_creator!.bio!, style: const TextStyle(fontSize: 15, color: AppColors.secondaryText, height: 1.4)),
+                            ],
+                          ),
+                        ),
+                      
+                      const Divider(height: 32),
+
+                      // Creator's Products
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Text(
+                          'Products by ${_creator!.name} (${_creatorProducts.length})',
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _creatorProducts.isEmpty
+                          ? const Center(child: Padding(
+                            padding: EdgeInsets.symmetric(vertical: 30.0),
+                            child: Text('This creator has no products yet.', style: TextStyle(color: AppColors.secondaryText)),
+                          ))
+                          : GridView.builder(
+                              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                                childAspectRatio: 0.75,
+                              ),
+                              itemCount: _creatorProducts.length,
+                              itemBuilder: (context, index) {
+                                final product = _creatorProducts[index];
+                                return ProductCard(
+                                  product: product,
+                                  onTap: () => _navigateToProductDetail(product.id),
+                                );
+                              },
+                            ),
+                      const SizedBox(height: 24), // Padding bawah
+                    ],
+                  ),
+                ),
+    );
+  }
+}

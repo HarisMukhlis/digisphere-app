@@ -1,0 +1,168 @@
+// lib/screens/browse_screen.dart
+import 'package:flutter/material.dart';
+
+class BrowseScreen extends StatelessWidget {
+  final String? filterParam;
+  const BrowseScreen({super.key, this.filterParam});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Browse: ${filterParam ?? "All Assets"}')),
+      body: Center(child: Text('Browse Screen Content (Filter: ${filterParam ?? "All Assets"})')),
+    );
+  }
+}
+
+// lib/screens/cart_screen.dart
+import 'package:flutter/material.dart';
+import 'package:digisphere_app/models/user_model.dart';
+
+class CartScreen extends StatelessWidget {
+  final UserModel? currentUser;
+  final VoidCallback onProceedToCheckout;
+
+  const CartScreen({super.key, this.currentUser, required this.onProceedToCheckout});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Your Cart')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('Cart Screen Content'),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: onProceedToCheckout,
+              child: const Text('Proceed to Checkout (Simulated)'),
+            )
+          ],
+        )),
+    );
+  }
+}
+
+// lib/screens/checkout_screen.dart
+import 'package:flutter/material.dart';
+
+class CheckoutScreen extends StatelessWidget {
+  const CheckoutScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Checkout')),
+      body: const Center(child: Text('Checkout Screen Content')),
+    );
+  }
+}
+
+// lib/screens/profile_screen.dart
+import 'package:flutter/material.dart';
+import 'package:digisphere_app/models/user_model.dart';
+
+class ProfileScreen extends StatelessWidget {
+  final UserModel? currentUser;
+  final VoidCallback onLogin;
+  final VoidCallback onRegister;
+  final VoidCallback onLogout;
+  final VoidCallback onNavigateToCreatorAuth;
+
+
+  const ProfileScreen({
+    super.key, 
+    this.currentUser,
+    required this.onLogin,
+    required this.onRegister,
+    required this.onLogout,
+    required this.onNavigateToCreatorAuth,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Profile'),
+        actions: [
+          if (currentUser != null)
+            IconButton(
+              icon: const Icon(Icons.logout),
+              onPressed: onLogout,
+              tooltip: 'Sign Out',
+            )
+        ],
+      ),
+      body: Center(
+        child: currentUser == null
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text('Profile Screen (Guest)'),
+                  const SizedBox(height: 20),
+                  ElevatedButton(onPressed: onLogin, child: const Text('Log In')),
+                  const SizedBox(height: 10),
+                  ElevatedButton(onPressed: onRegister, child: const Text('Sign Up')),
+                   const SizedBox(height: 10),
+                  TextButton(onPressed: onNavigateToCreatorAuth, child: const Text('Log In/Sign Up as Creator')),
+                ],
+              )
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                   Text('Welcome, ${currentUser!.name}!'),
+                   Text('Role: ${currentUser!.role}'),
+                  // Tambahkan menu profil lainnya di sini
+                ],
+              )
+      ),
+    );
+  }
+}
+
+
+// lib/screens/product_detail_screen.dart
+import 'package:flutter/material.dart';
+
+class ProductDetailScreen extends StatelessWidget {
+  final String productId;
+  const ProductDetailScreen({super.key, required this.productId});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Product ID: $productId')),
+      body: Center(child: Text('Product Detail Screen for ID: $productId')),
+    );
+  }
+}
+
+// lib/screens/creator_profile_screen.dart
+import 'package:flutter/material.dart';
+
+class CreatorProfileScreen extends StatelessWidget {
+  final String username;
+  const CreatorProfileScreen({super.key, required this.username});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Creator: $username')),
+      body: Center(child: Text('Creator Profile Screen for: $username')),
+    );
+  }
+}
+
+// lib/screens/upload_asset_screen.dart
+// (Sudah ada placeholder di main.dart, bisa dipindahkan ke sini)
+// import 'package:flutter/material.dart';
+
+// class UploadAssetScreen extends StatelessWidget {
+//   const UploadAssetScreen({super.key});
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(appBar: AppBar(title: const Text('Upload Asset')), body: const Center(child: Text('Upload Asset Screen')));
+//   }
+// }
+
